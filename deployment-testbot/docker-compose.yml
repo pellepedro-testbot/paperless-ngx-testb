@@ -1,0 +1,32 @@
+services:
+  broker:
+    image: docker.io/library/redis:8
+    restart: unless-stopped
+
+  webserver:
+    build:
+      context: ${UPSTREAM_CHECKOUT:-..}
+      dockerfile: Dockerfile
+    depends_on:
+      - broker
+    ports:
+      # host 8010 -> container 8000 (host :8000 is taken on the dev box; CI is unaffected)
+      - "8010:8000"
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+      # superuser is auto-seeded by the s6 init-superuser service from these vars
+      PAPERLESS_ADMIN_USER: paperless-admin
+      PAPERLESS_ADMIN_PASSWORD: Password123!
+      PAPERLESS_SECRET_KEY: testbot-insecure-secret-key-not-for-prod
+      PAPERLESS_ALLOWED_HOSTS: "*"
+      PAPERLESS_CORS_ALLOWED_HOSTS: http://localhost:8010
+      PAPERLESS_TIME_ZONE: UTC
+      PAPERLESS_OCR_LANGUAGE: eng
+      # no PAPERLESS_DBHOST -> Paperless uses bundled sqlite (no postgres service needed)
+    volumes:
+      - paperless-data:/usr/src/paperless/data
+      - paperless-media:/usr/src/paperless/media
+
+volumes:
+  paperless-data:
+  paperless-media:
